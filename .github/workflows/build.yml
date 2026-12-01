@@ -301,3 +301,6 @@ jobs:
     - name: Bats (variables)
       shell: bash
       run: cd variables && bats tests/
+    - name: Bats (xcode-cloud)
+      shell: bash
+      run: cd xcode-cloud && bats tests/

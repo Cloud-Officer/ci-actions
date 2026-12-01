@@ -65,7 +65,7 @@ workflows.
    execute based on the LINTERS output
 3. **setup** configures the build environment with required language runtimes
    and services
-4. **aws**, **codedeploy**, and **docker** handle deployment tasks
+4. **aws**, **codedeploy**, **docker** and **xcode-cloud** handle deployment tasks
 5. **soup** validates open source licenses
 6. **slack** sends build status notifications at workflow completion
 7. **bump-actions** runs out of band on a weekly cron (not part of the build
@@ -306,8 +306,8 @@ surface, and neither may take the other's content.
   Composer command. On the Composer path phpcs starts the SSH agent and passes
   `github-token` through `COMPOSER_AUTH` so private dependencies install.
   Unit-tested by `linters/tests/detect_php_cs_fixer_source.bats`
-- `require_aws_credentials.sh`: fails the first step of `aws`, `codedeploy/deploy`, `codedeploy/s3copy` and
-  `codedeploy/asg-rollout` unless
+- `require_aws_credentials.sh`: fails the first step of `aws`, `codedeploy/deploy`, `codedeploy/s3copy`,
+  `codedeploy/asg-rollout` and `xcode-cloud/publish` unless
   `ROLE_TO_ASSUME` (GitHub OIDC) or both `ACCESS_KEY_ID` and `SECRET_ACCESS_KEY` are non-blank, and whenever only one
   half of the key pair is set, so a missing credential surfaces before any AWS call. Unit-tested by
   `linters/tests/require_aws_credentials.bats`
@@ -322,7 +322,8 @@ surface, and neither may take the other's content.
   by the deployment actions: `aws` (`shell-commands`), `codedeploy/deploy`
   (`application-name`, `deployment-group-name`, `s3-bucket`, `s3-key`),
   `codedeploy/asg-rollout` (`environment`, `instances`),
-  `codedeploy/s3copy` (`source`, `target`) and `docker` (`platforms`, plus
+  `codedeploy/s3copy` (`source`, `target`),
+  `xcode-cloud/publish` (the App Store Connect key, `team-id`, `s3-bucket`) and `docker` (`platforms`, plus
   `username` and `password` when `push` is `true`). Unit-tested by
   `linters/tests/require_inputs.bats`
 - `php_apt_install.sh`: the `php-packages` path of `setup`, `linters/phpstan` and
@@ -574,7 +575,7 @@ end-to-end in CI without secrets or side effects.
   `GITHUB_TOKEN`, and that `linters/bandit` mirrors `linters/semgrep` step for
   step -- the two pip-installed Python linters must not drift apart again
 - `required_inputs_contract.py`: asserts the actions whose empty inputs would
-  fail silently (`aws`, `codedeploy/asg-rollout`, `codedeploy/deploy`, `codedeploy/s3copy`, `docker`)
+  fail silently (`aws`, `codedeploy/asg-rollout`, `codedeploy/deploy`, `codedeploy/s3copy`, `docker`, `xcode-cloud/publish`)
   each call the shared `linters/_lib/require_inputs.sh` gate and name every
   such input. Actions that already fail loudly on their own are deliberately
   not listed: `setup` errors on an unusable version, and `slack` validates
@@ -589,7 +590,7 @@ end-to-end in CI without secrets or side effects.
   read submodule paths from `linters/_lib/submodule_paths.sh`, and that no other
   shell script or `action.yml` parses `.gitmodules` with grep/sed/awk or its own
   `git config --file .gitmodules`
-- `aws_credentials_contract.py`: asserts `aws`, `codedeploy/asg-rollout`, `codedeploy/deploy` and `codedeploy/s3copy`
+- `aws_credentials_contract.py`: asserts `aws`, `codedeploy/asg-rollout`, `codedeploy/deploy`, `codedeploy/s3copy` and `xcode-cloud/publish`
   declare the GitHub OIDC
   inputs, no longer require the access key pair, run `require_aws_credentials.sh` in their first step with the role
   and keys bound from inputs, and pass role, keys and OIDC options to `configure-aws-credentials`; and that `setup`
@@ -611,6 +612,29 @@ end-to-end in CI without secrets or side effects.
   third-party pattern on the most restrictive consumer's allowlist. GitHub resolves every `uses:` of a composite
   action when the job starts, even for skipped steps, so one disallowed action fails every job that uses the action
 
+### xcode-cloud
+
+**Purpose:** Publish what Xcode Cloud builds.
+
+**Location:** `xcode-cloud/`
+
+**Sub-actions:**
+
+- `xcode-cloud/publish/action.yml`: Publish the notarized macOS application of a version tag to S3 (tag check in
+  `xcode-cloud/publish/check_tag.sh`, logic in `xcode-cloud/publish/publish.sh`)
+
+**Key Components:**
+
+- App Store Connect client in bash (`curl`, `jq`): a new ES256 token per 30-second poll, signed with `openssl` and
+  passed to `curl` through a file descriptor; the product is found from the repository, the build from the workflow
+  name, tag and commit
+- Verification on macOS (`codesign`, `stapler`, `spctl`, `plutil`): signature, team, Developer ID, ticket, Gatekeeper
+  and build number
+- Upload of the application and its SHA-256 with `If-None-Match: *`, so a published version is never overwritten
+
+**Tests:** `xcode-cloud/tests/publish.bats` drives `publish.sh` against fake `curl`, `aws` and macOS commands, and
+verifies the token signature with a generated key; `xcode-cloud/tests/check_tag.bats` covers the tag check.
+
 ### .github/workflows
 
 **Purpose:** CI for this repository itself.
@@ -624,8 +648,8 @@ end-to-end in CI without secrets or side effects.
   `soup` action with `--no_prompt --gha`, see
   [Software of Unknown Provenance](#software-of-unknown-provenance)), the Slack
   Jest suite (`js_unit_tests`) and the bats
-  suites of the three `.bats`-marked directories — `bump-actions`, `codedeploy`
-  and `variables` (`shell_script_unit_tests`). Edits belong in the generator,
+  suites of the four `.bats`-marked directories — `bump-actions`, `codedeploy`,
+  `variables` and `xcode-cloud` (`shell_script_unit_tests`). Edits belong in the generator,
   not this file
 - `smoke.yml`: hand-maintained (explicitly not generated) smoke harness that
   runs the `tests/` contract checks, invokes every linter action on its

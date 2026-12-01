@@ -108,6 +108,7 @@ See individual action documentation below for detailed inputs and examples.
 * [setup](setup/README.md): Setup tools for build environments
 * [slack](slack/README.md): Send action status to Slack
 * [soup](soup/README.md): Open source license compliance and SOUP list generation
+* [xcode-cloud](xcode-cloud/README.md): Xcode Cloud actions (publish)
 * [variables](variables/README.md): Prepare variables for parallel jobs
 
 The `codedeploy` and `linters` entries are groups of sub-actions (`codedeploy/checkout`, `linters/rubocop`, and so on);

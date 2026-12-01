@@ -30,6 +30,7 @@ ACTIONS = (
     os.path.join("codedeploy", "asg-rollout", "action.yml"),
     os.path.join("codedeploy", "deploy", "action.yml"),
     os.path.join("codedeploy", "s3copy", "action.yml"),
+    os.path.join("xcode-cloud", "publish", "action.yml"),
 )
 SETUP = os.path.join("setup", "action.yml")
 GATE = "require_aws_credentials.sh"
