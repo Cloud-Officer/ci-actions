@@ -42,6 +42,13 @@ GUARDED = {
     },
     os.path.join("codedeploy", "s3copy", "action.yml"): {"source", "target"},
     os.path.join("docker", "action.yml"): {"password", "platforms", "username"},
+    os.path.join("xcode-cloud", "publish", "action.yml"): {
+        "asc-issuer-id",
+        "asc-key-id",
+        "asc-private-key",
+        "s3-bucket",
+        "team-id",
+    },
 }
 
 
