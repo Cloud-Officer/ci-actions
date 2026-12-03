@@ -109,7 +109,7 @@ function detect_trivy()
     fi
   done < <(submodule_paths)
 
-  find . "${prune_args[@]}" '(' "${find_args[@]}" ')' -print -quit 2>/dev/null | grep -q .
+  [ -n "$(find . "${prune_args[@]}" '(' "${find_args[@]}" ')' -print -quit 2>/dev/null)" ]
 }
 
 # Exports build identifiers, trigger flags and LINTERS to GITHUB_ENV and GITHUB_OUTPUT.

@@ -364,8 +364,8 @@ jobs:
       shell: bash
       run: |
         set -euo pipefail
-        node --version | grep -q '^v24\.' || { echo "::error::expected Node 24, got $(node --version)"; exit 1; }
-        python --version | grep -q '^Python 3\.13\.' || { echo "::error::expected Python 3.13, got $(python --version)"; exit 1; }
+        grep -q '^v24\.' <<< "$(node --version)" || { echo "::error::expected Node 24, got $(node --version)"; exit 1; }
+        grep -q '^Python 3\.13\.' <<< "$(python --version)" || { echo "::error::expected Python 3.13, got $(python --version)"; exit 1; }
         expected_ruby="$(cat .ruby-version)"
         actual_ruby="$(ruby -e 'print RUBY_VERSION')"
         test "${actual_ruby}" = "${expected_ruby}" || { echo "::error::expected Ruby ${expected_ruby} from .ruby-version, got ${actual_ruby}"; exit 1; }

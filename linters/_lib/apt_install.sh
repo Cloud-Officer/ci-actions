@@ -61,7 +61,7 @@ alternatives_state() {
 
 restore_snapshot() {
   [ -s "${snapshot}" ] && [ -s "${snapshot_status}" ] || return 1
-  if LC_ALL=C comm -12 <(status_entries all "${snapshot_status}") <(status_entries all "${admin_dir}/status") | grep --quiet .; then
+  if grep --quiet . < <(LC_ALL=C comm -12 <(status_entries all "${snapshot_status}") <(status_entries all "${admin_dir}/status")); then
     return 1
   fi
   sudo tar -x -f "${snapshot}" -C / || return 1
@@ -136,7 +136,7 @@ take_snapshot() {
   if [ -z "${new}" ]; then
     return 0
   fi
-  if LC_ALL=C comm -12 <(cut -d' ' -f1 <<< "${before}" | LC_ALL=C sort) <(cut -d' ' -f1 <<< "${new}" | LC_ALL=C sort) | grep --quiet .; then
+  if grep --quiet . < <(LC_ALL=C comm -12 <(cut -d' ' -f1 <<< "${before}" | LC_ALL=C sort) <(cut -d' ' -f1 <<< "${new}" | LC_ALL=C sort)); then
     echo "Not snapshotting: the install upgraded a package that was already installed"
     return 0
   fi

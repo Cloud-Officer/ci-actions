@@ -9,7 +9,7 @@ set -euo pipefail
 
 linter_name="${1:?usage: check_enabled.sh LINTER_NAME}"
 
-if echo "${LINTERS:-}" | grep -qwF -- "${linter_name}"; then
+if grep -qwF -- "${linter_name}" <<< "${LINTERS:-}"; then
   echo "continue=true" >> "${GITHUB_OUTPUT}"
 else
   echo "continue=false" >> "${GITHUB_OUTPUT}"

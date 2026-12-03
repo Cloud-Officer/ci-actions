@@ -58,7 +58,7 @@ jobs:
           "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
           "HEAD:${branch}"
 
-        if gh pr view "${branch}" --json state --jq '.state' 2>/dev/null | grep -qx 'OPEN'; then
+        if [ "$(gh pr view "${branch}" --json state --jq '.state' 2>/dev/null)" = 'OPEN' ]; then
           # Refresh the description too: the branch was just force-pushed with a newly
           # resolved bump set, so the body opened with the first run would otherwise keep
           # listing the wrong versions -- and it tells reviewers to read those release
