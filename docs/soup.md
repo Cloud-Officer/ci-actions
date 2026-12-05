@@ -33,7 +33,7 @@
 | JS | mime-types | 2.1.35 | MIT | The ultimate javascript content-type utility. | <https://github.com/jshttp/mime-types#readme> | 2026-05-22 | Low | Dependency | Dependency |
 | JS | ms | 2.1.3 | MIT | Tiny millisecond conversion utility | <https://github.com/vercel/ms#readme> | 2026-05-22 | Low | Dependency | Dependency |
 | JS | tunnel | 0.0.6 | MIT | Node HTTP/HTTPS Agents for tunneling proxies | <https://github.com/koichik/node-tunnel/> | 2026-05-22 | Low | Dependency | Dependency |
-| JS | undici | 6.29.1 | MIT | An HTTP/1.1 client, written from scratch for Node.js | <https://undici.nodejs.org> | 2026-10-18 | Low | Dependency | Dependency |
+| JS | undici | 6.29.2 | MIT | An HTTP/1.1 client, written from scratch for Node.js | <https://undici.nodejs.org> | 2026-12-05 | Low | Dependency | Dependency |
 | Python | six | 1.17.0 | MIT License | Python 2 and 3 compatibility utilities | <https://github.com/benjaminp/six> | 2026-11-16 | Low | Dependency | Dependency |
 | GHA | actions/checkout | v7 | MIT | Action for checking out a repo | <https://github.com/actions/checkout> | 2026-09-14 | Medium | Checks out the repository with the SSH key or token in the composite actions that need the source tree and in the smoke and auto-approve workflows | Official GitHub checkout action |
 | GHA | cloud-officer/ci-actions | v3 | MIT | A collection of composite GitHub Actions for CI/CD workflows. | <https://github.com/Cloud-Officer/ci-actions> | 2026-09-14 | Medium | This repository's own actions, called by the generated build workflow and the external-actions-bump workflow | First-party; reviewed and tested in this repository |
