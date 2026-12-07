@@ -18,6 +18,11 @@ out of sync again.
 It also asserts the job covers all of `linters/*/action.yml` and that every
 input it pins is actually declared by the action it is passed to.
 
+Finally it asserts the `linters-enabled-smoke` job runs at least one local
+linter action on pull requests with that linter named in `linters`, so the
+steps behind the gate run against PR code before the tag moves, and that each
+invocation is bracketed by the workspace sentinel steps that prove it.
+
 Usage: python3 tests/smoke_contract.py
 Exits non-zero and prints every violation found.
 """
@@ -32,6 +37,8 @@ from _contract_lib import REPO_ROOT, action_paths, fail, load_yaml, report
 
 WORKFLOW = ".github/workflows/smoke.yml"
 JOB = "linters-smoke"
+ENABLED_JOB = "linters-enabled-smoke"
+SENTINEL_ENV = "SENTINEL"
 CONTINUE_GATE = "steps.check.outputs.continue == 'true'"
 GATE_STEP_ID = "check"
 
@@ -105,6 +112,66 @@ def collect_invocations(job: dict) -> dict[str, dict[str, str]]:
     return invocations
 
 
+def gate_name(action: dict) -> str | None:
+    """Return the LINTER_NAME an action passes to check_enabled.sh, if any."""
+    for step in action.get("runs", {}).get("steps", []):
+        if step.get("id") == GATE_STEP_ID:
+            words = str(step.get("run", "")).split()
+            return words[-1] if words else None
+    return None
+
+
+def check_enabled_job(workflow: dict) -> list[str]:
+    """Violations in the job that runs linter actions past the enabled gate."""
+    job = workflow.get("jobs", {}).get(ENABLED_JOB)
+    if not isinstance(job, dict):
+        return [f"{WORKFLOW}: missing job '{ENABLED_JOB}'"]
+
+    errors: list[str] = []
+    if "pull_request" not in unwrap(str(job.get("if", ""))):
+        errors.append(f"{WORKFLOW}: job '{ENABLED_JOB}' must run on pull_request events")
+    if (job.get("permissions") or {}).get("pull-requests") != "write":
+        errors.append(
+            f"{WORKFLOW}: job '{ENABLED_JOB}' must grant `pull-requests: write` for reviewdog"
+        )
+    if not (job.get("env") or {}).get(SENTINEL_ENV):
+        errors.append(f"{WORKFLOW}: job '{ENABLED_JOB}' must set env.{SENTINEL_ENV}")
+
+    steps = job.get("steps", [])
+    invocations = 0
+    for index, step in enumerate(steps):
+        uses = str(step.get("uses", ""))
+        if not uses.startswith("./linters/"):
+            continue
+        invocations += 1
+        path = uses[2:].rstrip("/")
+        action_rel = f"{path}/action.yml"
+        if not os.path.exists(os.path.join(REPO_ROOT, action_rel)):
+            errors.append(f"{WORKFLOW}: job '{ENABLED_JOB}' uses ./{path} but it has no action.yml")
+            continue
+        name = gate_name(load_yaml(action_rel))
+        enabled = str((step.get("with") or {}).get("linters", "")).split()
+        if name is None or name not in enabled:
+            errors.append(
+                f"{WORKFLOW}: job '{ENABLED_JOB}' must invoke ./{path} with {name} "
+                f"in `linters`, got {enabled!r}"
+            )
+        before = str(steps[index - 1].get("run", "")) if index > 0 else ""
+        after = str(steps[index + 1].get("run", "")) if index + 1 < len(steps) else ""
+        if "touch" not in before or SENTINEL_ENV not in before:
+            errors.append(
+                f"{WORKFLOW}: job '{ENABLED_JOB}' must plant ${SENTINEL_ENV} right before ./{path}"
+            )
+        if "test ! -e" not in after or SENTINEL_ENV not in after:
+            errors.append(
+                f"{WORKFLOW}: job '{ENABLED_JOB}' must assert ${SENTINEL_ENV} is gone right after ./{path}"
+            )
+
+    if invocations == 0:
+        errors.append(f"{WORKFLOW}: job '{ENABLED_JOB}' invokes no ./linters/* action")
+    return errors
+
+
 def main() -> int:
     errors: list[str] = []
 
@@ -152,6 +219,8 @@ def main() -> int:
             if not inert:
                 name = step.get("name", f"step[{index}]")
                 errors.append(f"{action_rel}: step '{name}' {reason}")
+
+    errors.extend(check_enabled_job(workflow))
 
     return report(
         errors,

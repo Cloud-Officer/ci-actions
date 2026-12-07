@@ -237,6 +237,56 @@ jobs:
           || { echo "::error::ACTIONLINT present in LINTERS should enable it, got '${got}'"; exit 1; }
         echo "check_enabled.sh gate OK (disabled, absent, enabled paths verified)"
 
+  linters-enabled-smoke:
+    name: Linter actions (enabled path)
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      SENTINEL: enabled-path.sentinel
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+      with:
+        persist-credentials: false
+    # Each action's own gated checkout cleans the workspace, deleting this untracked file.
+    - name: Plant the workspace sentinel
+      shell: bash
+      run: touch "${SENTINEL}"
+    - name: actionlint
+      uses: ./linters/actionlint
+      with:
+        linters: 'ACTIONLINT SHELLCHECK YAMLLINT'
+        ssh-key: ''
+    - name: Assert actionlint ran past the gate
+      shell: bash
+      run: test ! -e "${SENTINEL}" || { echo "::error::actionlint skipped its enabled path"; exit 1; }
+    - name: Plant the workspace sentinel
+      shell: bash
+      run: touch "${SENTINEL}"
+    - name: shellcheck
+      uses: ./linters/shellcheck
+      with:
+        linters: 'ACTIONLINT SHELLCHECK YAMLLINT'
+        ssh-key: ''
+    - name: Assert shellcheck ran past the gate
+      shell: bash
+      run: test ! -e "${SENTINEL}" || { echo "::error::shellcheck skipped its enabled path"; exit 1; }
+    - name: Plant the workspace sentinel
+      shell: bash
+      run: touch "${SENTINEL}"
+    - name: yamllint
+      uses: ./linters/yamllint
+      with:
+        linters: 'ACTIONLINT SHELLCHECK YAMLLINT'
+        ssh-key: ''
+    - name: Assert yamllint ran past the gate
+      shell: bash
+      run: test ! -e "${SENTINEL}" || { echo "::error::yamllint skipped its enabled path"; exit 1; }
+
   linters-lib:
     name: Linter shared library (bats)
     runs-on: ubuntu-latest

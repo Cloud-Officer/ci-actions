@@ -564,7 +564,10 @@ end-to-end in CI without secrets or side effects.
   `smoke.yml` covers every `linters/*/action.yml` and that each step of those
   actions is genuinely inert with `linters: ''` — either gated on
   `steps.check.outputs.continue == 'true'` or falsified by an input the job
-  pins (`ssh-key: ''`, phpstan's `apt-packages`/`php-version`)
+  pins (`ssh-key: ''`, phpstan's `apt-packages`/`php-version`). It also
+  asserts the `linters-enabled-smoke` job runs on pull requests with
+  `pull-requests: write`, names each linter it invokes in `linters`, and
+  brackets every invocation with the workspace-sentinel plant and assert steps
 - `linter_gate_contract.py`: asserts every step of the 20 linter actions —
   other than the shared `check` step itself — carries
   `steps.check.outputs.continue == 'true'` in its `if:`, so nothing runs when
@@ -653,7 +656,10 @@ verifies the token signature with a generated key; `xcode-cloud/tests/check_tag.
   not this file
 - `smoke.yml`: hand-maintained (explicitly not generated) smoke harness that
   runs the `tests/` contract checks, invokes every linter action on its
-  disabled path to assert the `check_enabled.sh` gate, runs the
+  disabled path to assert the `check_enabled.sh` gate, runs the local
+  actionlint, shellcheck and yamllint actions on their enabled path against
+  the PR code (`linters-enabled-smoke`, pull requests only), asserting each
+  one's gated checkout cleared an untracked sentinel file, runs the
   `linters/tests/` bats suite for `linters/_lib/` (linters/ carries no `.bats`
   marker, so the generated build.yml does not pick it up), runs the
   variables action asserting its outputs are populated, and builds
@@ -886,7 +892,10 @@ a newer upstream version, preserving the existing pin style.
   block still advertised the un-anchored `grep` gate that `check_enabled.sh`
   replaced
 - `tests/smoke_contract.py` blocks the `linters-smoke` disabled path from
-  silently ceasing to be a no-op when a linter action's step gating changes
+  silently ceasing to be a no-op when a linter action's step gating changes,
+  and the `linters-enabled-smoke` job from silently dropping its enabled-path
+  coverage, so a broken install, tool call or reviewdog step fails on the PR
+  rather than in consumer repos once the `v3` tag moves
 - `tests/linter_gate_contract.py` blocks a linter step from running (and, for
   phpstan's ssh-agent, loading a deploy key) while that linter is disabled
 - `tests/token_contract.py` blocks an unauthenticated toolchain download or
@@ -1001,6 +1010,8 @@ suffices for `reviewdog-token` and no long-lived secret is needed there. The
 The `semgrep` job carries its own block too — `actions: read` plus
 `contents: read`, without `pull-requests: write` — because the SARIF
 upload needs to read the workflow run. `auto-approve.yml`,
-`external-actions-bump.yml` and `smoke.yml` each grant `contents: read` only;
+`external-actions-bump.yml` and `smoke.yml` each grant `contents: read` only
+(except `smoke.yml`'s `linters-enabled-smoke` job, which adds
+`pull-requests: write` for reviewdog like the generated linter jobs);
 the write scopes those workflows need (approving a PR, opening a bump PR) come
 from the token passed to the step, not from the workflow permission block.
