@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 
-# Installs SwiftLint from the upstream realm/SwiftLint GitHub release after verifying it against the SHA-256 digest
-# GitHub records for the release asset.
+# Installs SwiftLint from the upstream realm/SwiftLint GitHub release, verified against its asset SHA-256 digest.
 #
 # Usage (from a composite action step):
 #   run: bash "${GITHUB_ACTION_PATH}/../_lib/install_swiftlint.sh" /opt/swiftlint
