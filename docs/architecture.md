@@ -390,8 +390,10 @@ surface, and neither may take the other's content.
   `linters/tests/composer_cache_dir.bats`
 - `install_swiftlint.sh`: resolves a realm/SwiftLint release (pinned via the
   `swiftlint-version` input, `latest` by default), downloads the matching
-  `swiftlint_linux_{amd64,arm64}.zip` and installs the statically linked
-  binary, so the swiftlint action needs no Swift toolchain and no third-party
+  `swiftlint_linux_{amd64,arm64}.zip`, refuses the archive unless its SHA-256
+  matches the asset `digest` GitHub records for that release (read from
+  `/releases/tags/<version>`; upstream publishes no checksums file for these
+  assets), and installs the statically linked binary, so the swiftlint action needs no Swift toolchain and no third-party
   action. Replaced the unmaintained `norio-nomura/action-swiftlint@3.2.1`
   (last released 2020); unit-tested by `linters/tests/install_swiftlint.bats`
 - `install_protolint.sh`: resolves a yoheimuta/protolint release (pinned via
