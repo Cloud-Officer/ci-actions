@@ -15,6 +15,7 @@ setup() {
   DEST="${FIX}/dest"
 
   export SWIFTLINT_API_URL="https://example.invalid/releases/latest"
+  export SWIFTLINT_TAGS_API_URL="https://example.invalid/tags"
   export SWIFTLINT_DOWNLOAD_URL="https://example.invalid/download"
   export PATH="${BIN}:${PATH}"
 
@@ -48,27 +49,50 @@ make_release_zip() {
   (cd "${build}" && zip -q -r "${FIX}/release.zip" .)
 }
 
-# Fake curl: `--output PATH` writes the fixture zip, everything else prints the
-# fixture release JSON. CURL_FAIL=1 makes every invocation fail like --fail on
-# a 404 would.
+# Fake curl: `--output PATH` writes the fixture zip; a `/tags/` URL prints
+# FIX/tag.json when present, else a release payload whose linux assets carry
+# the fixture zip's real digest; everything else prints the fixture release
+# JSON. CURL_FAIL=1 fails every invocation like --fail on a 404 would;
+# TAG_FAIL=1 fails only the `/tags/` lookup.
 make_fake_curl() {
   cat > "${BIN}/curl" <<EOF
 #!/usr/bin/env bash
 if [ -n "\${CURL_FAIL:-}" ]; then exit 22; fi
 out=''
 prev=''
+url=''
 for arg in "\$@"; do
   if [ "\${prev}" = '--output' ]; then out="\${arg}"; fi
   prev="\${arg}"
+  url="\${arg}"
 done
 if [ -n "\${out}" ]; then
   cp "${FIX}/release.zip" "\${out}"
+elif [[ "\${url}" == */tags/* ]]; then
+  if [ -n "\${TAG_FAIL:-}" ]; then exit 22; fi
+  if [ -f "${FIX}/tag.json" ]; then cat "${FIX}/tag.json"; exit 0; fi
+  sum="\$(sha256sum "${FIX}/release.zip" | cut -d' ' -f1)"
+  printf '{"tag_name":"%s","assets":[' "\${url##*/}"
+  printf '{"name":"swiftlint_linux_amd64.zip","uploader":{"login":"x"},"digest":"sha256:%s"},' "\${sum}"
+  printf '{"name":"swiftlint_linux_arm64.zip","uploader":{"login":"x"},"digest":"sha256:%s"}]}\n' "\${sum}"
 else
   cat "${FIX}/release.json"
 fi
 EOF
   chmod +x "${BIN}/curl"
 }
+
+# Fake unzip that records it ran, to prove verification happens before unpacking.
+make_spy_unzip() {
+  cat > "${BIN}/unzip" <<EOF
+#!/usr/bin/env bash
+touch "${FIX}/unzip.ran"
+exit 1
+EOF
+  chmod +x "${BIN}/unzip"
+}
+
+ZERO_DIGEST='0000000000000000000000000000000000000000000000000000000000000000'
 
 # ===========================================================================
 # swiftlint_asset
@@ -172,8 +196,109 @@ EOF
 }
 
 # ===========================================================================
+# swiftlint_expected_digest
+# ===========================================================================
+
+@test "swiftlint_expected_digest returns the asset's digest from the release tag" {
+  run swiftlint_expected_digest 0.65.0 swiftlint_linux_arm64.zip
+  [ "$status" -eq 0 ]
+  [ "$output" = "$(sha256sum "${FIX}/release.zip" | cut -d' ' -f1)" ]
+}
+
+@test "swiftlint_expected_digest queries the tag of the requested version" {
+  cat > "${BIN}/curl" <<EOF
+#!/usr/bin/env bash
+printf '%s\n' "\$*" > "${FIX}/curl.args"
+printf '{"assets":[{"name":"a.zip","digest":"sha256:${ZERO_DIGEST}"}]}\n'
+EOF
+  chmod +x "${BIN}/curl"
+  export GITHUB_TOKEN=secret-token
+  run swiftlint_expected_digest 0.64.1 a.zip
+  [ "$status" -eq 0 ]
+  [ "$output" = "${ZERO_DIGEST}" ]
+  grep -q 'https://example.invalid/tags/0.64.1' "${FIX}/curl.args"
+  grep -q 'Authorization: Bearer secret-token' "${FIX}/curl.args"
+}
+
+@test "swiftlint_expected_digest fails when the asset is not in the release" {
+  run swiftlint_expected_digest 0.65.0 swiftlint_linux_riscv64.zip
+  [ "$status" -eq 1 ]
+  [[ "$output" == *'lists no SHA-256 digest for swiftlint_linux_riscv64.zip'* ]]
+}
+
+@test "swiftlint_expected_digest fails when the asset has no digest" {
+  printf '{"assets":[{"name":"swiftlint_linux_amd64.zip","digest":null}]}\n' > "${FIX}/tag.json"
+  run swiftlint_expected_digest 0.65.0 swiftlint_linux_amd64.zip
+  [ "$status" -eq 1 ]
+  [[ "$output" == *'lists no SHA-256 digest'* ]]
+}
+
+@test "swiftlint_expected_digest rejects a digest that is not SHA-256" {
+  printf '{"assets":[{"name":"swiftlint_linux_amd64.zip","digest":"sha512:%s"}]}\n' "${ZERO_DIGEST}" > "${FIX}/tag.json"
+  run swiftlint_expected_digest 0.65.0 swiftlint_linux_amd64.zip
+  [ "$status" -eq 1 ]
+  [[ "$output" == *'lists no SHA-256 digest'* ]]
+}
+
+@test "swiftlint_expected_digest rejects a malformed SHA-256 digest" {
+  printf '{"assets":[{"name":"swiftlint_linux_amd64.zip","digest":"sha256:abc"}]}\n' > "${FIX}/tag.json"
+  run swiftlint_expected_digest 0.65.0 swiftlint_linux_amd64.zip
+  [ "$status" -eq 1 ]
+}
+
+@test "swiftlint_expected_digest fails when the payload is not JSON" {
+  printf 'not json\n' > "${FIX}/tag.json"
+  run swiftlint_expected_digest 0.65.0 swiftlint_linux_amd64.zip
+  [ "$status" -eq 1 ]
+  [[ "$output" == *'lists no SHA-256 digest'* ]]
+}
+
+@test "swiftlint_expected_digest fails when the release lookup fails" {
+  export TAG_FAIL=1
+  run swiftlint_expected_digest 0.65.0 swiftlint_linux_amd64.zip
+  [ "$status" -eq 1 ]
+  [[ "$output" == *'lists no SHA-256 digest'* ]]
+}
+
+# ===========================================================================
+# swiftlint_verify
+# ===========================================================================
+
+@test "swiftlint_verify accepts an archive matching the expected digest" {
+  run swiftlint_verify "${FIX}/release.zip" a.zip "$(sha256sum "${FIX}/release.zip" | cut -d' ' -f1)"
+  [ "$status" -eq 0 ]
+}
+
+@test "swiftlint_verify rejects an archive that does not match" {
+  run swiftlint_verify "${FIX}/release.zip" a.zip "${ZERO_DIGEST}"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"checksum mismatch for a.zip: expected ${ZERO_DIGEST}, got "* ]]
+}
+
+# ===========================================================================
 # swiftlint_install
 # ===========================================================================
+
+@test "swiftlint_install fails on a digest mismatch before unpacking" {
+  printf '{"assets":[{"name":"swiftlint_linux_amd64.zip","digest":"sha256:%s"},{"name":"swiftlint_linux_arm64.zip","digest":"sha256:%s"}]}\n' \
+    "${ZERO_DIGEST}" "${ZERO_DIGEST}" > "${FIX}/tag.json"
+  make_spy_unzip
+  run swiftlint_install 0.65.0 "${DEST}"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *'checksum mismatch'* ]]
+  [ ! -e "${FIX}/unzip.ran" ]
+  [ ! -e "${DEST}/swiftlint" ]
+}
+
+@test "swiftlint_install fails when the release publishes no digest, before unpacking" {
+  printf '{"assets":[]}\n' > "${FIX}/tag.json"
+  make_spy_unzip
+  run swiftlint_install 0.65.0 "${DEST}"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *'lists no SHA-256 digest'* ]]
+  [ ! -e "${FIX}/unzip.ran" ]
+  [ ! -e "${DEST}/swiftlint" ]
+}
 
 @test "swiftlint_install prefers the statically linked binary" {
   run swiftlint_install 0.65.0 "${DEST}"
@@ -243,6 +368,15 @@ EOF
   run env -u SWIFTLINT_VERSION bash "${SCRIPT}" "${DEST}"
   [ "$status" -eq 0 ]
   [[ "$output" == *'SwiftLint 0.65.0 installed'* ]]
+}
+
+@test "running the script fails when the archive does not match its digest" {
+  printf '{"assets":[{"name":"swiftlint_linux_amd64.zip","digest":"sha256:%s"},{"name":"swiftlint_linux_arm64.zip","digest":"sha256:%s"}]}\n' \
+    "${ZERO_DIGEST}" "${ZERO_DIGEST}" > "${FIX}/tag.json"
+  run env -u SWIFTLINT_VERSION bash "${SCRIPT}" "${DEST}"
+  [ "$status" -ne 0 ]
+  [[ "$output" == *'checksum mismatch'* ]]
+  [ ! -e "${DEST}/swiftlint" ]
 }
 
 @test "running the script fails when the release cannot be resolved" {

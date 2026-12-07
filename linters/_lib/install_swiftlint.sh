@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# Installs SwiftLint from the upstream realm/SwiftLint GitHub release.
+# Installs SwiftLint from the upstream realm/SwiftLint GitHub release, verified against its asset SHA-256 digest.
 #
 # Usage (from a composite action step):
 #   run: bash "${GITHUB_ACTION_PATH}/../_lib/install_swiftlint.sh" /opt/swiftlint
@@ -8,7 +8,20 @@
 # SWIFTLINT_VERSION pins a release (e.g. 0.65.0); empty or `latest` tracks upstream.
 
 SWIFTLINT_API_URL="${SWIFTLINT_API_URL:-https://api.github.com/repos/realm/SwiftLint/releases/latest}"
+SWIFTLINT_TAGS_API_URL="${SWIFTLINT_TAGS_API_URL:-https://api.github.com/repos/realm/SwiftLint/releases/tags}"
 SWIFTLINT_DOWNLOAD_URL="${SWIFTLINT_DOWNLOAD_URL:-https://github.com/realm/SwiftLint/releases/download}"
+
+# swiftlint_api_get URL -> the response body, authenticated when GITHUB_TOKEN is set.
+function swiftlint_api_get()
+{
+  local -a auth=()
+
+  if [ -n "${GITHUB_TOKEN:-}" ]; then
+    auth=(--header "Authorization: Bearer ${GITHUB_TOKEN}")
+  fi
+
+  curl --fail --silent --show-error --location "${auth[@]}" "${1}"
+}
 
 # swiftlint_asset ARCH -> the release asset name for that runner architecture.
 function swiftlint_asset()
@@ -33,13 +46,7 @@ function swiftlint_resolve_version()
     return 0
   fi
 
-  if [ -n "${GITHUB_TOKEN:-}" ]; then
-    body="$(curl --fail --silent --show-error --location \
-      --header "Authorization: Bearer ${GITHUB_TOKEN}" "${SWIFTLINT_API_URL}")" || body=''
-  else
-    body="$(curl --fail --silent --show-error --location "${SWIFTLINT_API_URL}")" || body=''
-  fi
-
+  body="$(swiftlint_api_get "${SWIFTLINT_API_URL}")" || body=''
   version="$(printf '%s' "${body}" \
     | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)"
 
@@ -57,10 +64,39 @@ function swiftlint_download_url()
   printf '%s/%s/%s\n' "${SWIFTLINT_DOWNLOAD_URL}" "${1}" "${2}"
 }
 
-# swiftlint_install VERSION DEST -> leaves an executable `swiftlint` in DEST.
+# swiftlint_expected_digest VERSION ASSET -> the SHA-256 hex digest GitHub records for ASSET in release VERSION.
+function swiftlint_expected_digest()
+{
+  local version="${1}" asset="${2}" body digest
+
+  body="$(swiftlint_api_get "${SWIFTLINT_TAGS_API_URL}/${version}")" || body=''
+  digest="$(printf '%s' "${body}" \
+    | jq -r --arg asset "${asset}" '.assets[]? | select(.name == $asset) | .digest // empty' 2>/dev/null)" || digest=''
+
+  if [[ ! "${digest}" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+    echo "::error::release ${version} lists no SHA-256 digest for ${asset}" >&2
+    return 1
+  fi
+
+  printf '%s\n' "${digest#sha256:}"
+}
+
+# swiftlint_verify ARCHIVE ASSET EXPECTED -> succeeds only when ARCHIVE's SHA-256 equals EXPECTED.
+function swiftlint_verify()
+{
+  local archive="${1}" asset="${2}" expected="${3}" actual
+
+  actual="$(sha256sum "${archive}" | cut -d' ' -f1)"
+  if [ "${actual}" != "${expected}" ]; then
+    echo "::error::checksum mismatch for ${asset}: expected ${expected}, got ${actual}" >&2
+    return 1
+  fi
+}
+
+# swiftlint_install VERSION DEST -> leaves a verified, executable `swiftlint` in DEST.
 function swiftlint_install()
 {
-  local version="${1}" dest="${2}" asset url tmp binary
+  local version="${1}" dest="${2}" asset url tmp binary expected
 
   asset="$(swiftlint_asset "$(uname -m)")" || return 1
   url="$(swiftlint_download_url "${version}" "${asset}")"
@@ -70,6 +106,12 @@ function swiftlint_install()
 
   if ! curl --fail --silent --show-error --location --output "${tmp}/swiftlint.zip" "${url}"; then
     echo "::error::failed to download ${url}" >&2
+    rm -rf "${tmp}"
+    return 1
+  fi
+
+  if ! expected="$(swiftlint_expected_digest "${version}" "${asset}")" \
+    || ! swiftlint_verify "${tmp}/swiftlint.zip" "${asset}" "${expected}"; then
     rm -rf "${tmp}"
     return 1
   fi

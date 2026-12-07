@@ -5,7 +5,9 @@ This action runs [swiftLint](https://github.com/realm/SwiftLint).
 SwiftLint is installed straight from the upstream
 [realm/SwiftLint](https://github.com/realm/SwiftLint) release (the statically
 linked `swiftlint-static` binary from `swiftlint_linux_{amd64,arm64}.zip`, so no
-Swift toolchain is required on the runner) and its output is reported through
+Swift toolchain is required on the runner). Before unpacking, the archive's
+SHA-256 is checked against the asset digest GitHub records for that release, and
+the step fails on a mismatch or a missing digest. Its output is reported through
 [reviewdog](https://github.com/reviewdog/reviewdog) like the other linters.
 
 It previously used
