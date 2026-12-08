@@ -1,0 +1,53 @@
+---
+name: 'PR body'
+description: 'Fail a pull request whose description leaves a section of the PR template missing, empty or unfilled.'
+
+inputs:
+  github-token:
+    description: 'github token with read access to the repository contents and pull requests'
+    required: false
+    default: ${{ github.token }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Check PR body
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: |
+        set -euo pipefail
+
+        if [[ "${GITHUB_EVENT_NAME}" != "pull_request" && "${GITHUB_EVENT_NAME}" != "pull_request_target" ]]; then
+          echo "::notice title=PR body::Not a pull request event (${GITHUB_EVENT_NAME}); nothing to check."
+          exit 0
+        fi
+
+        work="${RUNNER_TEMP}/pr-body"
+        mkdir -p "${work}"
+        jq -r '.pull_request.body // ""' "${GITHUB_EVENT_PATH}" >"${work}/body.md"
+        base_sha="$(jq -r '.pull_request.base.sha' "${GITHUB_EVENT_PATH}")"
+        number="$(jq -r '.pull_request.number' "${GITHUB_EVENT_PATH}")"
+
+        template=""
+        for candidate in .github/pull_request_template.md .github/PULL_REQUEST_TEMPLATE.md pull_request_template.md PULL_REQUEST_TEMPLATE.md docs/pull_request_template.md docs/PULL_REQUEST_TEMPLATE.md; do
+          if gh api -H 'Accept: application/vnd.github.raw' "repos/${GITHUB_REPOSITORY}/contents/${candidate}?ref=${base_sha}" >"${work}/template.md" 2>"${work}/error.txt"; then
+            template="${candidate}"
+            break
+          fi
+          if ! grep -q 'HTTP 404' "${work}/error.txt"; then
+            echo "::error title=PR body::Could not read ${candidate}: $(cat "${work}/error.txt")"
+            exit 1
+          fi
+        done
+
+        if [[ -z "${template}" ]]; then
+          echo "::notice title=PR body::No PR template in this repository; nothing to check."
+          exit 0
+        fi
+
+        gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${number}/files" --jq '.[].filename' >"${work}/files.txt"
+
+        echo "Checking the pull request description against ${template} at ${base_sha}"
+        "${ACTION_PATH}/pr-body.sh" "${work}/body.md" "${work}/template.md" "${work}/files.txt"

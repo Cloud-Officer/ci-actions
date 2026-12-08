@@ -33,6 +33,7 @@ their build environment setup, code quality gates and deployment steps.
 * **CodeDeploy**: AWS CodeDeploy integration for deployments
 * **Slack**: Build status notifications
 * **SOUP**: Open source license compliance and dependency tracking
+* **PR body**: Fails a pull request whose description leaves the PR template unfilled (no AI)
 * **Variables**: Environment variable preparation for parallel jobs
 
 ## Installation
@@ -107,6 +108,7 @@ See individual action documentation below for detailed inputs and examples.
 * [linters](linters/README.md): Code quality linters for multiple languages
 * [setup](setup/README.md): Setup tools for build environments
 * [slack](slack/README.md): Send action status to Slack
+* [pr-body](pr-body/README.md): Fail a pull request whose description leaves the PR template unfilled
 * [soup](soup/README.md): Open source license compliance and SOUP list generation
 * [xcode-cloud](xcode-cloud/README.md): Xcode Cloud actions (publish)
 * [variables](variables/README.md): Prepare variables for parallel jobs

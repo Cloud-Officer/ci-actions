@@ -17,10 +17,10 @@
 +------------------+     +------------------+     +------------------+
          |                        |
          v                        v
-+------------------+     +------------------+
-|      setup       |     |       soup       |
-| (env setup)      |     | (license check)  |
-+------------------+     +------------------+
++------------------+     +------------------+     +------------------+
+|      setup       |     |       soup       |     |     pr-body      |
+| (env setup)      |     | (license check)  |     | (PR description) |
++------------------+     +------------------+     +------------------+
          |
          v
 +------------------+     +------------------+     +------------------+
@@ -66,7 +66,8 @@ workflows.
 3. **setup** configures the build environment with required language runtimes
    and services
 4. **aws**, **codedeploy**, **docker** and **xcode-cloud** handle deployment tasks
-5. **soup** validates open source licenses
+5. **soup** validates open source licenses, and **pr-body** checks on pull
+   request events that the description fills every section of the PR template
 6. **slack** sends build status notifications at workflow completion
 7. **bump-actions** runs out of band on a weekly cron (not part of the build
    pipeline) to keep external GitHub Action references up to date
@@ -470,6 +471,33 @@ surface, and neither may take the other's content.
 - Shows enabled variable flags (DEPLOY_\*, SKIP_\*, UPDATE_\*)
 - Color-coded job status (success, failure, cancelled, skipped)
 
+### pr-body
+
+**Purpose:** Fail a pull request whose description does not fill the
+repository's PR template, without AI.
+
+**Location:** `pr-body/`
+
+**Key Components:**
+
+- `action.yml`: on `pull_request` and `pull_request_target` events only, reads
+  the description from the event payload, the PR template from the base commit
+  through the contents API (so the pull request cannot edit the template it is
+  checked against) and the changed files through the pulls API. A missing
+  template passes with a notice; any API error other than a 404 fails the step
+- `pr-body.sh`: compares the description with the template section by section
+  after removing HTML comments and carriage returns. It reports a missing or
+  empty section, a section that still holds the template text, a leftover
+  placeholder (`[text]` that is not a checkbox or a link, `<text with spaces>`,
+  `XXX-XXXX` ticket keys), a checkbox section with no box ticked, a labelled
+  template line (`**Label:** value`) that is missing, empty or unchanged, and a
+  file listed under `Docs` `Updated` that the pull request does not change.
+  Code spans and fenced blocks are ignored. A template with no `Design` section
+  passes with a notice, so the action can ship before the templates do
+
+**Tests:** `pr-body/tests/pr-body.bats` runs the script against the Innodem
+template from Cloud-Officer/aws, a filled description and one problem at a time.
+
 ### soup
 
 **Purpose:** Software of Unknown Provenance (SOUP) license validation.
@@ -542,7 +570,7 @@ end-to-end in CI without secrets or side effects.
   `composite_steps`, and `fail`/`report`, which print violations to stderr and
   the summary to stdout and return the exit code. Each script keeps only its
   domain assertions; `contract_lib_selftest.py` unit-tests the harness itself
-- `action_contracts.py`: parses every `action.yml` in the repository (29 as of
+- `action_contracts.py`: parses every `action.yml` in the repository (32 as of
   writing) and asserts each is a well-formed composite/JS/Docker action —
   required top-level keys, input mappings with descriptions, a valid
   `runs.using`, and a `shell:` on every `run:` step
@@ -653,8 +681,8 @@ verifies the token signature with a generated key; `xcode-cloud/tests/check_tag.
   `soup` action with `--no_prompt --gha`, see
   [Software of Unknown Provenance](#software-of-unknown-provenance)), the Slack
   Jest suite (`js_unit_tests`) and the bats
-  suites of the four `.bats`-marked directories — `bump-actions`, `codedeploy`,
-  `variables` and `xcode-cloud` (`shell_script_unit_tests`). Edits belong in the generator,
+  suites of the five `.bats`-marked directories — `bump-actions`, `codedeploy`,
+  `pr-body`, `variables` and `xcode-cloud` (`shell_script_unit_tests`). Edits belong in the generator,
   not this file
 - `smoke.yml`: hand-maintained (explicitly not generated) smoke harness that
   runs the `tests/` contract checks, invokes every linter action on its
@@ -670,7 +698,8 @@ verifies the token signature with a generated key; `xcode-cloud/tests/check_tag.
   `.ruby-version` Ruby and Xcode on ubuntu-latest and macos-latest
   (`setup-smoke`), fills and then reuses the Python virtualenv cache across two
   jobs (`python-venv-smoke`, `python-venv-reuse-smoke`), runs the soup action with `--no_prompt --gha`
-  (`soup-smoke`), and asserts the aws action rejects missing credentials,
+  (`soup-smoke`), runs the pr-body action against the pull request itself
+  (`pr-body-smoke`), and asserts the aws action rejects missing credentials,
   a half key pair and empty `shell-commands` (`aws-smoke`)
 - `external-actions-bump.yml`: hand-maintained (explicitly not generated)
   weekly cron (Monday 06:00 UTC) driving `bump-actions.sh`, opening a single
