@@ -872,6 +872,12 @@ a newer upstream version, preserving the existing pin style.
 - Public keys are fetched via the shared `linters/_lib/recv_gpg_key.sh` helper,
   which retries across multiple keyservers to avoid flaky imports
 
+#### Checksum Verification
+
+- ktlint: Downloads the latest ktlint release and checks it against the SHA-256
+  digest GitHub records for the release asset before execution; it runs on the
+  latest Temurin Java release from `actions/setup-java` (`java-version: latest`)
+
 #### Code Analysis
 
 - Semgrep security scanning with `--error` flag

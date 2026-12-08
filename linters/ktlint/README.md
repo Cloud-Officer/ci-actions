@@ -6,7 +6,7 @@ code review experience.
 
 ktlint is installed from the latest [ktlint/ktlint](https://github.com/ktlint/ktlint)
 release, checked against the SHA-256 digest GitHub records for it, and runs on
-Java 21 (ktlint 2.x needs Java 17 or newer).
+the latest Temurin Java release (ktlint 2.x needs Java 17 or newer).
 
 ## Inputs
 

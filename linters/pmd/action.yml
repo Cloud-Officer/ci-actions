@@ -58,7 +58,7 @@ runs:
       with:
         token: ${{ inputs.github-token }}
         distribution: temurin
-        java-version: 21  # Intentionally using latest LTS
+        java-version: latest  # Intentionally using latest
         check-latest: true
 
     - name: Setup PMD
