@@ -584,7 +584,7 @@
     "website": "https://github.com/reviewdog/action-setup",
     "last_verified_at": "2026-09-14",
     "risk_level": "Low",
-    "requirements": "Installs reviewdog for the flake8, markdownlint, PMD, SwiftLint and protolint linters",
+    "requirements": "Installs reviewdog for the flake8, ktlint, markdownlint, PMD, SwiftLint and protolint linters",
     "verification_reasoning": "Official reviewdog installer"
   },
   "GHA:reviewdog/action-golangci-lint": {
@@ -610,18 +610,6 @@
     "risk_level": "Low",
     "requirements": "Runs hadolint with reviewdog for the hadolint linter",
     "verification_reasoning": "Official reviewdog integration"
-  },
-  "GHA:scacap/action-ktlint": {
-    "language": "GHA",
-    "package": "scacap/action-ktlint",
-    "version": "v1",
-    "license": "Apache-2.0",
-    "description": "Run Ktlint with reviewdog",
-    "website": "https://github.com/ScaCap/action-ktlint",
-    "last_verified_at": "2026-09-14",
-    "risk_level": "Low",
-    "requirements": "Runs ktlint with reviewdog for the ktlint linter",
-    "verification_reasoning": "Community-maintained; ref bumped and reviewed weekly through external-actions-bump"
   },
   "GHA:webfactory/ssh-agent": {
     "language": "GHA",
@@ -668,7 +656,7 @@
     "website": "https://github.com/actions/setup-java",
     "last_verified_at": "2026-09-14",
     "risk_level": "Low",
-    "requirements": "Installs Java for the setup action and the PMD linter",
+    "requirements": "Installs Java for the setup action and the ktlint and PMD linters",
     "verification_reasoning": "Official GitHub toolchain action"
   },
   "GHA:reviewdog/action-rubocop": {

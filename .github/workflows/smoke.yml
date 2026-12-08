@@ -286,6 +286,17 @@ jobs:
     - name: Assert yamllint ran past the gate
       shell: bash
       run: test ! -e "${SENTINEL}" || { echo "::error::yamllint skipped its enabled path"; exit 1; }
+    - name: Plant the workspace sentinel
+      shell: bash
+      run: touch "${SENTINEL}"
+    - name: ktlint
+      uses: ./linters/ktlint
+      with:
+        linters: 'KTLINT'
+        ssh-key: ''
+    - name: Assert ktlint ran past the gate
+      shell: bash
+      run: test ! -e "${SENTINEL}" || { echo "::error::ktlint skipped its enabled path"; exit 1; }
 
   linters-lib:
     name: Linter shared library (bats)

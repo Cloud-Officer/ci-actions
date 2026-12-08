@@ -45,16 +45,43 @@ runs:
         # Deliberately not recursive: gRPC code generated into submodule SDKs does not pass ktlint.
         submodules: false
 
-    # https://github.com/marketplace/actions/run-ktlint-with-reviewdog
-    - name: Run KTLint with Reviewdog
-      uses: ScaCap/action-ktlint@v1
+    # https://github.com/marketplace/actions/setup-reviewdog
+    - name: Setup Reviewdog
+      uses: reviewdog/action-setup@v1
       if: ${{ steps.check.outputs.continue == 'true' }}
       with:
-        github_token: ${{ inputs.reviewdog-token }}
-        fail_level: any
-        filter_mode: nofilter
-        level: info
-        reporter: github-pr-review
-        relative: true
-        android: false
-        ktlint_version: latest  # Intentionally using latest
+        reviewdog_version: latest  # Intentionally using latest
+
+    # https://github.com/marketplace/actions/setup-java-jdk
+    - name: Setup Java
+      uses: actions/setup-java@v6
+      if: ${{ steps.check.outputs.continue == 'true' }}
+      with:
+        token: ${{ inputs.github-token }}
+        distribution: temurin
+        java-version: 21  # Intentionally using latest LTS
+        check-latest: true
+
+    - name: Setup KTLint
+      shell: bash
+      if: ${{ steps.check.outputs.continue == 'true' }}
+      env:
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+      run: |
+        # Intentionally using latest - fetch latest release from GitHub API
+        RELEASE=$(curl --fail -s -H "Authorization: Bearer ${GITHUB_TOKEN}" https://api.github.com/repos/ktlint/ktlint/releases/latest)
+        KTLINT_VERSION=$(jq -r '.tag_name' <<< "${RELEASE}")
+        KTLINT_DIGEST=$(jq -r '.assets[] | select(.name == "ktlint") | .digest' <<< "${RELEASE}")
+        echo "Installing ktlint version: ${KTLINT_VERSION}"
+        mkdir -p /opt/ktlint
+        curl --fail -sSL -o /opt/ktlint/ktlint "https://github.com/ktlint/ktlint/releases/download/${KTLINT_VERSION}/ktlint"
+        echo "${KTLINT_DIGEST#sha256:}  /opt/ktlint/ktlint" | sha256sum -c
+        chmod +x /opt/ktlint/ktlint
+
+    # https://github.com/ktlint/ktlint
+    - name: Run KTLint with Reviewdog
+      shell: bash
+      if: ${{ steps.check.outputs.continue == 'true' }}
+      env:
+        REVIEWDOG_GITHUB_API_TOKEN: ${{ inputs.reviewdog-token }}
+      run: /opt/ktlint/ktlint --log-level=error --relative --reporter=checkstyle | reviewdog -f=checkstyle -name="ktlint" -reporter="github-pr-review" -filter-mode="nofilter" -fail-level="any" -level="info"
