@@ -298,6 +298,9 @@ jobs:
     - name: Bats (codedeploy)
       shell: bash
       run: cd codedeploy && bats tests/
+    - name: Bats (pr-body)
+      shell: bash
+      run: cd pr-body && bats tests/
     - name: Bats (variables)
       shell: bash
       run: cd variables && bats tests/

@@ -1,0 +1,4 @@
+app/controllers/patients_controller.rb
+docs/api.md
+README.md
+spec/requests/patients_spec.rb
