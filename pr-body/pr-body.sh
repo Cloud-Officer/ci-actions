@@ -72,7 +72,7 @@ without_code() {
 
 placeholders_in() {
   {
-    without_code "$1" | sed -E 's/\[[^][]*\]\([^)]*\)//g' | grep -Eo "${PLACEHOLDER_RE}" || true
+    without_code "$1" | sed -E -e 's/\[[^][]*\]\([^)]*\)//g' -e 's/([A-Za-z0-9_])\[[^][]*\]/\1/g' | grep -Eo "${PLACEHOLDER_RE}" || true
     grep -Eo "${TICKET_PLACEHOLDER_RE}" <<<"$1" || true
   } | sort -u | paste -sd ',' -
 }
@@ -93,17 +93,37 @@ alt_labels() {
   done
 }
 
+nested_lines() {
+  awk -v n="$2" '
+    NR == n { match($0, /^[ \t]*/); indent = RLENGTH; next }
+    NR > n {
+      if ($0 ~ /^[ \t]*$/) next
+      match($0, /^[ \t]*/)
+      if (RLENGTH <= indent) exit
+      print
+    }
+  ' <<<"$1"
+}
+
+nested_value() {
+  nested_lines "$1" "$2" | sed -E 's/^[[:space:]]*([-*+][[:space:]]+)?//' | grep -Ev '^[[:space:]]*$' || true
+}
+
 label_filled() {
-  local body_section="$1" label="$2" template_value="$3" line found_label value
+  local body_section="$1" label="$2" template_value="$3" line found_label value number=0
   local wanted
   wanted="$(lower "${label}")"$'\n'"$(alt_labels "${template_value}")"
   while IFS= read -r line; do
+    number=$((number + 1))
     [[ "${line}" =~ ${CHECKBOX_RE} ]] && continue
     [[ "${line}" =~ ${LABEL_RE} ]] || continue
     found_label="$(lower "${BASH_REMATCH[3]}")"
     value="$(normalize "${BASH_REMATCH[6]%\*\*}")"
     grep -Fxq -- "${found_label}" <<<"${wanted}" || continue
-    [[ -z "${value}" ]] && continue
+    if [[ -z "${value}" ]]; then
+      [[ -n "$(nested_value "${body_section}" "${number}")" ]] && return 0
+      continue
+    fi
     [[ "${value}" == "$(normalize "${template_value}")" ]] && continue
     return 0
   done <<<"${body_section}"
@@ -123,26 +143,37 @@ check_labels() {
   done <<<"${template_section}"
 }
 
-check_docs_updated() {
-  local body_section="$1" files_file="$2" line value token
+REF_PREFIX_RE='^(\*\*|__)?(#[0-9]+|[A-Z][A-Z0-9]*-[0-9]+)(\*\*|__)?:(\*\*|__)?[[:space:]]*'
+
+check_updated_value() {
+  local value="$1" files_file="$2" token
   local -a tokens
+  value="$(normalize "$(sed -E -e 's/^[[:space:]]*([-*+][[:space:]]+)?//' -e "s/${REF_PREFIX_RE}//" <<<"${value}")")"
+  [[ -z "${value}" || "$(lower "${value}")" == none* ]] && return 0
+  read -ra tokens <<<"$(printf '%s' "${value}" | sed 's/[][`,;()]/ /g')"
+  for token in "${tokens[@]}"; do
+    token="${token%[.:]}"
+    [[ "${token}" =~ ${PATH_RE} ]] || continue
+    if grep -Fxq -- "${token}" "${files_file}"; then
+      continue
+    fi
+    if [[ "${token}" != */* ]] && grep -Fixq -- "${token}" <<<"$(sed 's#.*/##' "${files_file}")"; then
+      continue
+    fi
+    error "Docs lists '${token}' as updated but this pull request does not change it."
+  done
+}
+
+check_docs_updated() {
+  local body_section="$1" files_file="$2" line nested number=0
   while IFS= read -r line; do
+    number=$((number + 1))
     [[ "${line}" =~ ${LABEL_RE} ]] || continue
     [[ "$(lower "${BASH_REMATCH[3]}")" == "updated" ]] || continue
-    value="$(normalize "${BASH_REMATCH[6]%\*\*}")"
-    [[ "$(lower "${value}")" == none* ]] && continue
-    read -ra tokens <<<"$(printf '%s' "${value}" | sed 's/[][`,;()]/ /g')"
-    for token in "${tokens[@]}"; do
-      token="${token%[.:]}"
-      [[ "${token}" =~ ${PATH_RE} ]] || continue
-      if grep -Fxq -- "${token}" "${files_file}"; then
-        continue
-      fi
-      if [[ "${token}" != */* ]] && grep -Fixq -- "${token}" <<<"$(sed 's#.*/##' "${files_file}")"; then
-        continue
-      fi
-      error "Docs lists '${token}' as updated but this pull request does not change it."
-    done
+    check_updated_value "${BASH_REMATCH[6]%\*\*}" "${files_file}"
+    while IFS= read -r nested; do
+      check_updated_value "${nested}" "${files_file}"
+    done < <(nested_lines "${body_section}" "${number}")
   done <<<"${body_section}"
 }
 

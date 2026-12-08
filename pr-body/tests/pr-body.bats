@@ -136,6 +136,25 @@ edit_body() {
   [ "$status" -eq 0 ]
 }
 
+@test "a label whose value is a nested list is filled" {
+  edit_body 's/^- \*\*AI calls:\*\* .*/- **AI calls:**\n  - **#12:** cursor is base64 of the id\n  - **#13:** none/'
+  run_check
+  [ "$status" -eq 0 ]
+}
+
+@test "a label followed only by a sibling bullet is not filled" {
+  edit_body 's/^- \*\*Decided by:\*\* .*/- **Decided by:**/'
+  run_check
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"'Decided by' in section 'Design' is missing or not filled."* ]]
+}
+
+@test "an index access is not a placeholder" {
+  edit_body 's/^- \*\*Why:\*\* .*/- **Why:** a PATCH with document[state]=approved can no longer skip review/'
+  run_check
+  [ "$status" -eq 0 ]
+}
+
 @test "unticked boxes fail" {
   edit_body 's/^- \[x\] New feature/- [ ] New feature/'
   run_check
@@ -159,6 +178,19 @@ edit_body() {
 
 @test "none needed is not checked against the diff" {
   edit_body 's/^- \*\*Updated:\*\* .*/- **Updated:** none needed because: README.md does not describe paging/'
+  run_check
+  [ "$status" -eq 0 ]
+}
+
+@test "a nested doc listed as updated but not changed fails" {
+  edit_body 's/^- \*\*Updated:\*\* .*/- **Updated:**\n  - **#12:** docs\/api.md\n  - **#13:** docs\/architecture.md/'
+  run_check
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"Docs lists 'docs/architecture.md' as updated but this pull request does not change it."* ]]
+}
+
+@test "a nested none needed is not checked against the diff" {
+  edit_body 's/^- \*\*Updated:\*\* .*/- **Updated:**\n  - **#12:** docs\/api.md\n  - **#13:** none needed because: README.md does not describe paging/'
   run_check
   [ "$status" -eq 0 ]
 }
