@@ -206,11 +206,11 @@
   "JS:form-data": {
     "language": "JS",
     "package": "form-data",
-    "version": "4.0.6",
+    "version": "4.0.7",
     "license": "MIT",
     "description": "A library to create readable \"multipart/form-data\" streams. Can be used to submit forms and file uploads to other web applications.",
     "website": "https://github.com/form-data/form-data#readme",
-    "last_verified_at": "2026-05-22",
+    "last_verified_at": "2026-12-08",
     "risk_level": "Low",
     "requirements": "Dependency",
     "verification_reasoning": "Dependency"
@@ -611,6 +611,18 @@
     "requirements": "Runs hadolint with reviewdog for the hadolint linter",
     "verification_reasoning": "Official reviewdog integration"
   },
+  "GHA:actions/setup-java": {
+    "language": "GHA",
+    "package": "actions/setup-java",
+    "version": "v6",
+    "license": "MIT",
+    "description": "Set up your GitHub Actions workflow with a specific version of Java",
+    "website": "https://github.com/actions/setup-java",
+    "last_verified_at": "2026-09-14",
+    "risk_level": "Low",
+    "requirements": "Installs Java for the setup action and the ktlint and PMD linters",
+    "verification_reasoning": "Official GitHub toolchain action"
+  },
   "GHA:webfactory/ssh-agent": {
     "language": "GHA",
     "package": "webfactory/ssh-agent",
@@ -646,18 +658,6 @@
     "risk_level": "Medium",
     "requirements": "Caches dependency directories for the setup action and the PHPStan and PHPCS linters",
     "verification_reasoning": "Official GitHub caching action"
-  },
-  "GHA:actions/setup-java": {
-    "language": "GHA",
-    "package": "actions/setup-java",
-    "version": "v6",
-    "license": "MIT",
-    "description": "Set up your GitHub Actions workflow with a specific version of Java",
-    "website": "https://github.com/actions/setup-java",
-    "last_verified_at": "2026-09-14",
-    "risk_level": "Low",
-    "requirements": "Installs Java for the setup action and the ktlint and PMD linters",
-    "verification_reasoning": "Official GitHub toolchain action"
   },
   "GHA:reviewdog/action-rubocop": {
     "language": "GHA",

@@ -138,7 +138,7 @@ check_docs_updated() {
       if grep -Fxq -- "${token}" "${files_file}"; then
         continue
       fi
-      if [[ "${token}" != */* ]] && grep -Fixq -- "${token}" <<<"$(awk -F/ '{ print $NF }' "${files_file}")"; then
+      if [[ "${token}" != */* ]] && grep -Fixq -- "${token}" <<<"$(sed 's#.*/##' "${files_file}")"; then
         continue
       fi
       error "Docs lists '${token}' as updated but this pull request does not change it."
