@@ -4,7 +4,9 @@ This action runs [ktlint](https://ktlint.github.io/) with
 [reviewdog](https://github.com/reviewdog/reviewdog) on pull requests to improve
 code review experience.
 
-Based on [ScaCap/action-ktlint](https://github.com/ScaCap/action-ktlint).
+ktlint is installed from the latest [ktlint/ktlint](https://github.com/ktlint/ktlint)
+release, checked against the SHA-256 digest GitHub records for it, and runs on
+the latest Temurin Java release (ktlint 2.x needs Java 17 or newer).
 
 ## Inputs
 
