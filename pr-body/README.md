@@ -17,10 +17,13 @@ The check fails, with one error per problem, when the description:
   as `IN-XXXX`
 * has no box ticked in a section whose template holds checkboxes (`Types of changes`)
 * misses or leaves unfilled a labelled line of the template (`**Decided by:**`, every `Impact` line, `Planned`, `Done`,
-  `Updated`), where unfilled means empty or identical to the template
-* lists under `Docs` `Updated` a file that the pull request does not change (a value starting with `none` is not checked)
+  `Updated`), where unfilled means empty or identical to the template; a label whose value is a list indented under it
+  (one sub-bullet per issue in a combined pull request, for example) is filled
+* lists under `Docs` `Updated`, on the line or in a sub-bullet, a file that the pull request does not change (a value
+  starting with `none`, after an optional `#123:` prefix, is not checked)
 
-Code spans and fenced code blocks are ignored, so `Map<String, Int>` or a `## heading` inside code is not flagged.
+Code spans and fenced code blocks are ignored, so `Map<String, Int>` or a `## heading` inside code is not flagged. Brackets
+right after a word, such as `document[state]`, are an index, not a placeholder.
 
 ## Inputs
 
