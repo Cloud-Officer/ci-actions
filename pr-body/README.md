@@ -23,7 +23,8 @@ The check fails, with one error per problem, when the description:
   starting with `none`, after an optional `#123:` prefix, is not checked)
 
 Code spans and fenced code blocks are ignored, so `Map<String, Int>` or a `## heading` inside code is not flagged. Brackets
-right after a word, such as `document[state]`, are an index, not a placeholder.
+right after a word, such as `document[state]`, are an index, not a placeholder. A link reference definition on its own line
+(`[IN-1234]: https://...`, as the Jira GitHub app appends) is not a placeholder either.
 
 ## Inputs
 

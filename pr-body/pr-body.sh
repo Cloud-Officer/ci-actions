@@ -72,7 +72,7 @@ without_code() {
 
 placeholders_in() {
   {
-    without_code "$1" | sed -E -e 's/\[[^][]*\]\([^)]*\)//g' -e 's/([A-Za-z0-9_])\[[^][]*\]/\1/g' | grep -Eo "${PLACEHOLDER_RE}" || true
+    without_code "$1" | sed -E -e '/^ {0,3}\[[^][]+\]:[[:space:]]*[^[:space:]]+/d' -e 's/\[[^][]*\]\([^)]*\)//g' -e 's/([A-Za-z0-9_])\[[^][]*\]/\1/g' | grep -Eo "${PLACEHOLDER_RE}" || true
     grep -Eo "${TICKET_PLACEHOLDER_RE}" <<<"$1" || true
   } | sort -u | paste -sd ',' -
 }
