@@ -155,6 +155,12 @@ edit_body() {
   [ "$status" -eq 0 ]
 }
 
+@test "a link reference definition is not a placeholder" {
+  printf '\n[IN-1234]: https://innodemneurosciences.atlassian.net/browse/IN-1234?atlOrigin=abc\n' >>"${TEST_DIR}/body.md"
+  run_check
+  [ "$status" -eq 0 ]
+}
+
 @test "unticked boxes fail" {
   edit_body 's/^- \[x\] New feature/- [ ] New feature/'
   run_check
