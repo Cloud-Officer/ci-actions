@@ -35,6 +35,7 @@ their build environment setup, code quality gates and deployment steps.
 * **SOUP**: Open source license compliance and dependency tracking
 * **PR body**: Fails a pull request whose description leaves the PR template unfilled (no AI)
 * **Variables**: Environment variable preparation for parallel jobs
+* **Xcode Cloud**: Publish the notarized macOS application built by Xcode Cloud to AWS S3
 
 ## Installation
 
