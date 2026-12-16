@@ -490,9 +490,15 @@ repository's PR template, without AI.
   empty section, a section that still holds the template text, a leftover
   placeholder (`[text]` that is not a checkbox or a link, `<text with spaces>`,
   `XXX-XXXX` ticket keys), a checkbox section with no box ticked, a labelled
-  template line (`**Label:** value`) that is missing, empty or unchanged, and a
-  file listed under `Docs` `Updated` that the pull request does not change.
-  Code spans and fenced blocks are ignored. A template with no `Design` section
+  template line (`**Label:** value`) that is missing, empty or unchanged (a
+  value given as a list indented under the label counts as filled,
+  `nested_value`), and a file listed under `Docs` `Updated`, on the line or in a
+  sub-bullet, that the pull request does not change (a value starting with
+  `none`, after an optional `#123:` or Jira-key prefix, is skipped,
+  `check_updated_value`). Code spans and fenced blocks are ignored, and so are
+  brackets right after a word (`document[state]`, an index) and a link
+  reference definition on its own line (`[IN-1234]: https://...`,
+  `placeholders_in`). A template with no `Design` section
   passes with a notice, so the action can ship before the templates do
 
 **Tests:** `pr-body/tests/pr-body.bats` runs the script against the Innodem
@@ -682,7 +688,9 @@ verifies the token signature with a generated key; `xcode-cloud/tests/check_tag.
   [Software of Unknown Provenance](#software-of-unknown-provenance)), the Slack
   Jest suite (`js_unit_tests`) and the bats
   suites of the five `.bats`-marked directories — `bump-actions`, `codedeploy`,
-  `pr-body`, `variables` and `xcode-cloud` (`shell_script_unit_tests`). Edits belong in the generator,
+  `pr-body`, `variables` and `xcode-cloud` (`shell_script_unit_tests`). On
+  `pull_request` events the `pr_body` job runs `cloud-officer/ci-actions/pr-body@v3`
+  with `contents: read` and `pull-requests: read`. Edits belong in the generator,
   not this file
 - `smoke.yml`: hand-maintained (explicitly not generated) smoke harness that
   runs the `tests/` contract checks, invokes every linter action on its
