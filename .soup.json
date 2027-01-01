@@ -59,6 +59,30 @@
     "requirements": "Dependency",
     "verification_reasoning": "Dependency"
   },
+  "JS:async-function": {
+    "language": "JS",
+    "package": "async-function",
+    "version": "1.0.0",
+    "license": "MIT",
+    "description": "A function that returns the normally hidden `AsyncFunction` constructor",
+    "website": "https://github.com/ljharb/async-function#readme",
+    "last_verified_at": "2027-01-01",
+    "risk_level": "Low",
+    "requirements": "Dependency",
+    "verification_reasoning": "Dependency"
+  },
+  "JS:async-generator-function": {
+    "language": "JS",
+    "package": "async-generator-function",
+    "version": "1.0.0",
+    "license": "MIT",
+    "description": "A function that returns the normally hidden `AsyncGeneratorFunction` constructor",
+    "website": "https://github.com/ljharb/async-generator-function#readme",
+    "last_verified_at": "2027-01-01",
+    "risk_level": "Low",
+    "requirements": "Dependency",
+    "verification_reasoning": "Dependency"
+  },
   "JS:asynckit": {
     "language": "JS",
     "package": "asynckit",
@@ -74,11 +98,11 @@
   "JS:axios": {
     "language": "JS",
     "package": "axios",
-    "version": "1.22.0",
+    "version": "1.23.0",
     "license": "MIT",
     "description": "Promise based HTTP client for the browser and node.js",
     "website": "https://axios-http.com",
-    "last_verified_at": "2026-12-02",
+    "last_verified_at": "2027-01-01",
     "risk_level": "Low",
     "requirements": "HTTP client for Slack webhook API calls",
     "verification_reasoning": "Industry standard HTTP client with active maintenance"
@@ -227,14 +251,26 @@
     "requirements": "Dependency",
     "verification_reasoning": "Dependency"
   },
+  "JS:generator-function": {
+    "language": "JS",
+    "package": "generator-function",
+    "version": "2.0.1",
+    "license": "MIT",
+    "description": "A function that returns the normally hidden `GeneratorFunction` constructor",
+    "website": "https://github.com/TimothyGu/generator-function#readme",
+    "last_verified_at": "2027-01-01",
+    "risk_level": "Low",
+    "requirements": "Dependency",
+    "verification_reasoning": "Dependency"
+  },
   "JS:get-intrinsic": {
     "language": "JS",
     "package": "get-intrinsic",
-    "version": "1.3.0",
+    "version": "1.3.2",
     "license": "MIT",
     "description": "Get and robustly cache all JS language-level intrinsics at first require time",
     "website": "https://github.com/ljharb/get-intrinsic#readme",
-    "last_verified_at": "2026-05-22",
+    "last_verified_at": "2027-01-01",
     "risk_level": "Low",
     "requirements": "Dependency",
     "verification_reasoning": "Dependency"
@@ -302,11 +338,11 @@
   "JS:https-proxy-agent": {
     "language": "JS",
     "package": "https-proxy-agent",
-    "version": "5.0.1",
+    "version": "5.0.2",
     "license": "MIT",
     "description": "An HTTP(s) proxy `http.Agent` implementation for HTTPS",
-    "website": "https://github.com/TooTallNate/node-https-proxy-agent#readme",
-    "last_verified_at": "2026-05-22",
+    "website": "https://github.com/TooTallNate/proxy-agents#readme",
+    "last_verified_at": "2027-01-01",
     "risk_level": "Low",
     "requirements": "Dependency",
     "verification_reasoning": "Dependency"
@@ -428,7 +464,7 @@
     "website": "https://github.com/actions/setup-python",
     "last_verified_at": "2026-09-14",
     "risk_level": "Low",
-    "requirements": "Installs Python for the setup action, the smoke workflow and the Semgrep and Bandit linters",
+    "requirements": "Installs Python for the setup action, the smoke workflow and the Semgrep, Bandit and Flake8 linters",
     "verification_reasoning": "Official GitHub toolchain action"
   },
   "GHA:aws-actions/configure-aws-credentials": {
@@ -440,7 +476,7 @@
     "website": "https://github.com/aws-actions/configure-aws-credentials",
     "last_verified_at": "2026-09-14",
     "risk_level": "Medium",
-    "requirements": "Configures AWS credentials for the setup, aws, codedeploy/deploy and codedeploy/s3copy actions",
+    "requirements": "Configures AWS credentials for the setup, aws, codedeploy/asg-rollout, codedeploy/deploy, codedeploy/s3copy and xcode-cloud/publish actions and the PHPStan and PHPCS linters",
     "verification_reasoning": "Official AWS credentials action"
   },
   "GHA:docker/login-action": {
@@ -536,7 +572,7 @@
     "website": "https://github.com/ruby/setup-ruby",
     "last_verified_at": "2026-09-14",
     "risk_level": "Low",
-    "requirements": "Installs Ruby for the setup action, the RuboCop linter and the soup action",
+    "requirements": "Installs Ruby for the setup action, the RuboCop and Brakeman linters and the soup action",
     "verification_reasoning": "Official action from the Ruby organization"
   },
   "GHA:scottbrenner/cfn-lint-action": {

@@ -28,6 +28,11 @@
 | (AWS commands)   |     | (AWS deployment) |     | (Docker publish) |
 +------------------+     +------------------+     +------------------+
 
++------------------+
+|   xcode-cloud    |
+| (macOS publish)  |
++------------------+
+
 Maintenance utility (out of band, weekly cron — not part of the build pipeline):
 
 +----------------------------------------------------------------+
@@ -158,7 +163,6 @@ The guard is skipped when the file is sourced, so the bats suite is unaffected.
 - S3 sync operations
 - Deployment creation with status polling (5-second intervals; monitoring
   window configurable via the `monitor-timeout-minutes` input, default 30)
-
 - ASG rollout: inputs validated against the `deploy-runner` patterns and flag allow-list before any AWS call, a build
   started with only the `DEPLOY_ENVIRONMENT`, `DEPLOY_INSTANCES` and `DEPLOY_FLAGS` overrides, new CloudWatch log lines
   printed on each 15-second poll, and success only on `SUCCEEDED` (monitoring window `monitor-timeout-minutes`,
@@ -239,7 +243,7 @@ linted. Keeping them apart means a consumer that has to widen `github-token` —
 a broader-scoped token for a private submodule, say — never hands that token to
 third-party code. The org-wide `GH_PAT` that used to fill that role is retired:
 github-build rewrites `${{ secrets.GH_PAT }}` to `${{ github.token }}`, so the
-generated workflows now pass the run's own ephemeral token to both inputs. The
+generated workflows now pass the run's own ephemeral token to both inputs. Some
 `reviewdog-token` input descriptions in the linter `action.yml` files still
 phrase the rationale in terms of that PAT. The remaining seven linters (bandit,
 brakeman, cfnlint, phpcs, phpstan, semgrep, trivy) do not use reviewdog and take
@@ -320,7 +324,8 @@ surface, and neither may take the other's content.
   that hands that value to a nested interpreter runs nothing and still exits 0.
   The gate treats whitespace-only as empty, names every empty input at once and
   fails the step (CFG-002). Despite living under `linters/_lib/`, it is consumed
-  by the deployment actions: `aws` (`shell-commands`), `codedeploy/deploy`
+  by the deployment actions, all of which except `docker` also check `aws-region`:
+  `aws` (`shell-commands`), `codedeploy/deploy`
   (`application-name`, `deployment-group-name`, `s3-bucket`, `s3-key`),
   `codedeploy/asg-rollout` (`environment`, `instances`),
   `codedeploy/s3copy` (`source`, `target`),
@@ -695,7 +700,7 @@ verifies the token signature with a generated key; `xcode-cloud/tests/check_tag.
 - `smoke.yml`: hand-maintained (explicitly not generated) smoke harness that
   runs the `tests/` contract checks, invokes every linter action on its
   disabled path to assert the `check_enabled.sh` gate, runs the local
-  actionlint, shellcheck and yamllint actions on their enabled path against
+  actionlint, shellcheck, yamllint and ktlint actions on their enabled path against
   the PR code (`linters-enabled-smoke`, pull requests only), asserting each
   one's gated checkout cleared an untracked sentinel file, runs the
   `linters/tests/` bats suite for `linters/_lib/` (linters/ carries no `.bats`
@@ -717,17 +722,21 @@ verifies the token signature with a generated key; `xcode-cloud/tests/check_tag.
   requests it resolves the repo-wide code owners from the catch-all (`*`) line
   of `CODEOWNERS` — matching the PR author against individual handles and
   `org/team` memberships — and approves only when the author is an owner and
-  the approving account is not the author itself (self-approval guard)
+  the approving account is not the author itself (self-approval guard). It
+  withholds the approval when the head commit subject carries `#skip-all`,
+  `#skip-licenses`, `#skip-linters` or `#skip-tests`, since required checks may
+  then have been skipped
 
 ## Software of Unknown Provenance
 
 See [soup.md](soup.md) for the complete list of third-party dependencies: the Slack
-action's npm packages and every GitHub Action referenced by `uses:` in the
-composite actions and workflows.
+action's npm packages, one Python test fixture and every GitHub Action referenced by
+`uses:` in the composite actions and workflows.
 
 `.soup.json` at the repository root is the source of truth; `soup.md` is generated
 from it by the `soup` action and must never be hand-edited. Versions and licenses
-are read from `slack/package-lock.json` for npm entries and from the `uses:` refs
+are read from `slack/package-lock.json` for npm entries, from
+`tests/python-venv/requirements.txt` for the Python entry and from the `uses:` refs
 and the GitHub API for GitHub Action entries, so they are never duplicated here.
 
 Each entry carries three review fields:
@@ -748,14 +757,17 @@ Each entry carries three review fields:
   records the control that applies instead: its ref is bumped and reviewed
   through the weekly `external-actions-bump` PR
 
-**Scope:** `.soup.json` holds two entry classes:
+**Scope:** `.soup.json` holds three entry classes:
 
-- **npm (`JS`)** — the runtime dependency closure of the only manifest in the
+- **npm (`JS`)** — the runtime dependency closure of the only npm manifest in the
   repository, `slack/package.json`: the two direct dependencies
   (`@actions/core`, `axios`) plus their transitives. Build-only
   `devDependencies` (`jest`, `@vercel/ncc`) and their transitives are
   deliberately excluded: they are never bundled into `dist/index.js` and never
   execute on a consumer's runner
+- **Python** — `six`, the single package in `tests/python-venv/requirements.txt`.
+  It is a fixture the smoke workflow installs to prove the cached virtualenv is
+  reused, and never runs on a consumer's runner
 - **GitHub Actions (`GHA`)** — every `owner/repo` referenced by `uses:` in an
   `action.yml` or `.github/workflows` file, found by soup's `--gha` scan, with
   all of its refs as the version. The external actions run on a consumer's
@@ -819,6 +831,42 @@ commit messages and repository state.
    return a failure rather than a false-green build
 
 **Complexity:** O(1) bounded by the computed iteration limit
+
+### ASG Rollout Polling
+
+**Purpose:** Follow a `deploy-runner` CodeBuild build to its end and report its result.
+
+**Location:** `codedeploy/asg-rollout/rollout.sh` (`validate_inputs`, `start_build` and `follow_build`, driven by
+`main`)
+
+**Algorithm:**
+
+1. Validate the environment, instances, project name, timeout and flags before any AWS call
+2. Start the build with the three `DEPLOY_*` overrides
+3. Every `POLL_INTERVAL` seconds (default 15), read the build status, tolerating transient API errors, and print the new
+   CloudWatch log lines
+4. Exit on terminal states: `SUCCEEDED` (0), `FAILED`/`FAULT`/`STOPPED`/`TIMED_OUT` (1)
+5. Fail after `ceil(monitor-timeout-minutes * 60 / POLL_INTERVAL)` iterations; the build itself keeps running in
+   CodeBuild
+
+**Complexity:** O(1) bounded by the computed iteration limit
+
+### App Store Connect Token Signing
+
+**Purpose:** Authenticate to the App Store Connect API with a short-lived ES256 JSON Web Token.
+
+**Location:** `xcode-cloud/publish/publish.sh` (`create_token`, `der_to_raw` and `base64url`)
+
+**Algorithm:**
+
+1. Encode the header (`ES256`, key ID) and the claims (issuer, issue time, 15-minute expiry, `appstoreconnect-v1`
+   audience) as base64url
+2. Sign them with `openssl dgst -sha256 -sign` and the P-256 private key
+3. Convert the DER signature to the 64-byte form JWT uses, left-padding both integers to 32 bytes
+
+**Security Considerations:** the private key is written with `umask 077` to the temporary work directory and removed
+right after signing; every poll signs a new token; the token reaches `curl` through a file descriptor rather than the
+command line, and `api_get` refuses any URL outside the App Store Connect API.
 
 ### Slack Message Construction
 
@@ -887,7 +935,8 @@ a newer upstream version, preserving the existing pin style.
 
 #### Repository Checkout Hardening
 
-- `persist-credentials: false` on all checkout steps to prevent credential leakage. The
+- `persist-credentials: false` by default on the checkout steps of every composite action and of `smoke.yml`, to prevent
+  credential leakage (the generated `auto-approve.yml` checks out the base commit without setting it). The
   flag controls only whether `actions/checkout` leaves the token as an `http.extraheader`
   in `.git/config` (and `core.sshCommand` when `ssh-key` is set); nothing in the toolchain
   setup depends on it. Private submodules and dependencies resolve over the SSH agent the
@@ -914,6 +963,9 @@ a newer upstream version, preserving the existing pin style.
 - ktlint: Downloads the latest ktlint release and checks it against the SHA-256
   digest GitHub records for the release asset before execution; it runs on the
   latest Temurin Java release from `actions/setup-java` (`java-version: latest`)
+- swiftlint: `install_swiftlint.sh` checks the release archive against the SHA-256 digest GitHub records for it
+- protolint: `install_protolint.sh` checks the release archive against the release's `checksums.txt`
+- Composer: `php_apt_install.sh` checks the official installer against its published SHA-384 before running it
 
 #### Code Analysis
 
@@ -957,12 +1009,15 @@ a newer upstream version, preserving the existing pin style.
   cache-dir steps from being copied back into `setup` or `phpstan`
 - `tests/allowed_actions_contract.py` blocks an action that a restricting consumer organization does not allow from
   being added to any `action.yml`, which would fail every consumer job using it, including steps skipped by `if:`
+- `tests/setup_cache_contract.py` blocks `setup` from installing languages a job did not request and from caching the
+  same packages twice
 - `tests/setup_services_contract.py` blocks the MongoDB and RabbitMQ startup from moving back to blocking or
   third-party steps
 - The Slack `pretest` script rebuilds `dist/index.js` and fails on any diff, so
   the published bundle always matches the reviewed source
 - Bats suites cover the shell entry points (`variables.sh`, `deploy.sh`,
-  `bump-actions.sh`) that cannot be exercised through a normal build
+  `rollout.sh`, `publish.sh`, `check_tag.sh`, `pr-body.sh`, `bump-actions.sh`) and
+  the `linters/_lib/` helpers that cannot be exercised through a normal build
 
 #### Accepted Risks
 
@@ -974,12 +1029,12 @@ unless the premise stated for each one changes.
   `pip install semgrep`/`bandit`/`flake8`, `ruby-version: ruby`,
   `node-version: latest`, and the newest `Cloud-Officer/soup` tag. Every
   consumer repository stays on current rules and fixes without a version-bump
-  PR in each of them. External actions are pinned to a major tag (`@v7`) and
-  bumped weekly by `external-actions-bump.yml`; commit-SHA pinning is not used.
+  PR in each of them. External actions are pinned to a version tag, usually a major
+  (`@v7`), and bumped weekly by `external-actions-bump.yml`; commit-SHA pinning is not used.
   The accepted cost is that runs are not reproducible and a bad upstream
   release reaches consumers until it is fixed upstream. Where a consumer has to
   hold a version back, a `*-version` input (`eslint-version`,
-  `swiftlint-version`, `php-cs-fixer-version`) covers it. Closed as won't-fix:
+  `swiftlint-version`, `protolint-version`, `php-cs-fixer-version`) covers it. Closed as won't-fix:
   #300.
 - **`GITHUB_TOKEN` in package-install steps.** Install and toolchain-download
   steps (composer through `COMPOSER_AUTH`, npm, pip, `actions/setup-*`) receive
@@ -1006,6 +1061,9 @@ unless the premise stated for each one changes.
 | Component | Error Handling |
 | :--- | :--- |
 | CodeDeploy | Status polling with timeout, explicit failure states |
+| ASG rollout | Inputs validated before any AWS call; status polling with timeout, explicit failure states |
+| Xcode Cloud publish | Fails on a failed build, a timeout, or any signature, notarization or build-number mismatch |
+| PR body | Every problem reported as an error annotation before the step fails |
 | Slack | `run().catch(reportError)`; `reportError` logs the stack and the webhook response body before `core.setFailed`. Webhook POST bounded by a 30s axios timeout |
 | Linters | Early exit if not enabled, reviewdog for PR comments |
 | Setup | Conditional step execution based on inputs |
@@ -1053,10 +1111,12 @@ suffices for `reviewdog-token` and no long-lived secret is needed there. The
 `bandit` and `trivy` jobs restate `contents: read` only.
 
 The `semgrep` job carries its own block too — `actions: read` plus
-`contents: read`, without `pull-requests: write` — because the SARIF
-upload needs to read the workflow run. `auto-approve.yml`,
+`contents: read`, without `pull-requests: write`, since the action reports
+through its log and exit code rather than reviewdog. The `pr_body` job adds
+`pull-requests: read` to list the changed files. `auto-approve.yml`,
 `external-actions-bump.yml` and `smoke.yml` each grant `contents: read` only
 (except `smoke.yml`'s `linters-enabled-smoke` job, which adds
-`pull-requests: write` for reviewdog like the generated linter jobs);
+`pull-requests: write` for reviewdog like the generated linter jobs, and its
+`pr-body-smoke` job, which adds `pull-requests: read`);
 the write scopes those workflows need (approving a PR, opening a bump PR) come
 from the token passed to the step, not from the workflow permission block.

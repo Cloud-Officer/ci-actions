@@ -43,8 +43,8 @@ their build environment setup, code quality gates and deployment steps.
 
 * A GitHub repository with GitHub Actions enabled
 * An SSH deploy key stored as a repository secret (for example `SSH_KEY`) — most actions, including `variables` and every
-  linter, declare `ssh-key` as a required input; `setup` accepts it as an optional input and uses it to check out private
-  dependencies
+  linter, declare `ssh-key` as a required input; `setup` and `docker` accept it as an optional input and use it to check
+  out private dependencies
 
 There is nothing to install: the actions are referenced directly from this repository by your workflow files.
 
@@ -75,8 +75,8 @@ their removal, but the paths 404 if an old reference resurfaces.
 
 `linters/checkov` is the only one removed inside the `2.x` line, so it is the only removal the floating `v2` tag carried;
 pin `2.0.3` if you still need it. `linters/codeql` was dropped at the `v1` to `v2` boundary, and `jira` and `licenses`
-predate the `v1` tag entirely. Nothing was removed at the `2.x` to `3.0` boundary, so `v3` exposes the same action set as
-the latest `v2` release.
+predate the `v1` tag entirely. Nothing was removed at the `2.x` to `3.0` boundary, so `v3` exposes every action of the
+latest `v2` release, plus `codedeploy/asg-rollout`, `linters/brakeman`, `pr-body` and `xcode-cloud/publish`.
 
 ### Verify
 
@@ -114,12 +114,12 @@ See individual action documentation below for detailed inputs and examples.
 * [xcode-cloud](xcode-cloud/README.md): Xcode Cloud actions (publish)
 * [variables](variables/README.md): Prepare variables for parallel jobs
 
-The `codedeploy` and `linters` entries are groups of sub-actions (`codedeploy/checkout`, `linters/rubocop`, and so on);
-see their READMEs for the full list.
+The `codedeploy`, `linters` and `xcode-cloud` entries are groups of sub-actions (`codedeploy/checkout`, `linters/rubocop`,
+`xcode-cloud/publish`, and so on); see their READMEs for the full list.
 
 ### CI Control Flags
 
-Control CI behavior by adding these flags to your commit message:
+Control CI behavior by adding these flags to the first line of your commit message (or of the tag message for tag builds):
 
 | Flag                      | Description                         |
 |---------------------------|-------------------------------------|
